@@ -11,9 +11,16 @@ const signToken = (user) =>
   );
 
 router.post('/register', async (req, res) => {
-  const { name, email, password, role } = req.body;
+  // `role` is ignored on purpose: nobody can make themselves an admin.
+  const { name, email, password } = req.body ?? {};
   if (!name || !email || !password) {
     return res.status(400).json({ error: 'name, email and password are required' });
+  }
+  if (![name, email, password].every((value) => typeof value === 'string')) {
+    return res.status(400).json({ error: 'name, email and password must be text' });
+  }
+  if (name.length > 100 || email.length > 150) {
+    return res.status(400).json({ error: 'Name or email is too long' });
   }
   if (password.length < 8) {
     return res.status(400).json({ error: 'Password must be at least 8 characters' });
@@ -21,10 +28,9 @@ router.post('/register', async (req, res) => {
 
   try {
     const hash = await bcrypt.hash(password, 10);
-    const safeRole = role === 'admin' ? 'admin' : 'user';
     const { rows } = await db.query(
-      'INSERT INTO users (name, email, password_hash, role) VALUES ($1,$2,$3,$4) RETURNING id, name, email, role',
-      [name.trim(), email.toLowerCase().trim(), hash, safeRole]
+      'INSERT INTO users (name, email, password_hash) VALUES ($1,$2,$3) RETURNING id, name, email, role',
+      [name.trim(), email.toLowerCase().trim(), hash]
     );
     const user = rows[0];
     res.status(201).json({ token: signToken(user), user });
@@ -35,9 +41,13 @@ router.post('/register', async (req, res) => {
 });
 
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body ?? {};
   if (!email || !password) {
     return res.status(400).json({ error: 'email and password are required' });
+  }
+
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ error: 'email and password must be text' });
   }
 
   const { rows } = await db.query('SELECT * FROM users WHERE email = $1', [email.toLowerCase().trim()]);
