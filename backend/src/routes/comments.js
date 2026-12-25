@@ -1,8 +1,9 @@
 const router = require('express').Router();
 const db = require('../config/db');
 const auth = require('../middleware/auth');
+const ticketAccess = require('../middleware/ticketAccess');
 
-router.get('/:id/comments', auth, async (req, res) => {
+router.get('/:id/comments', auth, ticketAccess, async (req, res) => {
   const { rows } = await db.query(
     `SELECT c.*, u.name AS author_name, u.role AS author_role
      FROM comments c
@@ -14,15 +15,9 @@ router.get('/:id/comments', auth, async (req, res) => {
   res.json(rows);
 });
 
-router.post('/:id/comments', auth, async (req, res) => {
-  if (!req.body.body?.trim()) {
+router.post('/:id/comments', auth, ticketAccess, async (req, res) => {
+  if (!req.body?.body?.trim()) {
     return res.status(400).json({ error: 'Comment body is required' });
-  }
-
-  const ticket = await db.query('SELECT created_by FROM tickets WHERE id = $1', [req.params.id]);
-  if (!ticket.rows[0]) return res.status(404).json({ error: 'Ticket not found' });
-  if (req.user.role !== 'admin' && ticket.rows[0].created_by !== req.user.id) {
-    return res.status(403).json({ error: 'Forbidden' });
   }
 
   const { rows } = await db.query(

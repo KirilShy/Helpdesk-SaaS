@@ -2,6 +2,7 @@ const router = require('express').Router();
 const db = require('../config/db');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/requireRole');
+const ticketAccess = require('../middleware/ticketAccess');
 
 const TICKET_SELECT = `
   SELECT t.*,
@@ -24,18 +25,13 @@ router.get('/', auth, async (req, res) => {
   res.json(rows);
 });
 
-router.get('/:id', auth, async (req, res) => {
+router.get('/:id', auth, ticketAccess, async (req, res) => {
   const { rows } = await db.query(`${TICKET_SELECT} WHERE t.id = $1`, [req.params.id]);
-  const ticket = rows[0];
-  if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
-  if (req.user.role !== 'admin' && ticket.created_by !== req.user.id) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
-  res.json(ticket);
+  res.json(rows[0]);
 });
 
 router.post('/', auth, async (req, res) => {
-  const { title, description, priority } = req.body;
+  const { title, description, priority } = req.body ?? {};
   if (!title?.trim() || !description?.trim()) {
     return res.status(400).json({ error: 'title and description are required' });
   }
@@ -54,9 +50,9 @@ router.post('/', auth, async (req, res) => {
   res.status(201).json(rows[0]);
 });
 
-router.patch('/:id/status', auth, requireRole('admin'), async (req, res) => {
+router.patch('/:id/status', auth, requireRole('admin'), ticketAccess, async (req, res) => {
   const valid = ['open', 'in-progress', 'resolved', 'closed'];
-  if (!valid.includes(req.body.status)) {
+  if (!valid.includes(req.body?.status)) {
     return res.status(400).json({ error: `status must be one of: ${valid.join(', ')}` });
   }
 
@@ -64,18 +60,21 @@ router.patch('/:id/status', auth, requireRole('admin'), async (req, res) => {
     'UPDATE tickets SET status = $1 WHERE id = $2 RETURNING *',
     [req.body.status, req.params.id]
   );
-  if (!rows[0]) return res.status(404).json({ error: 'Ticket not found' });
   res.json(rows[0]);
 });
 
-router.patch('/:id/assign', auth, requireRole('admin'), async (req, res) => {
-  const assigneeId = req.body.assignee_id || null;
+router.patch('/:id/assign', auth, requireRole('admin'), ticketAccess, async (req, res) => {
+  const assigneeId = req.body?.assignee_id || null;
+  if (assigneeId) {
+    if (!/^\d{1,9}$/.test(assigneeId)) return res.status(400).json({ error: 'assignee_id must be a user id' });
+    const { rows: users } = await db.query('SELECT 1 FROM users WHERE id = $1', [assigneeId]);
+    if (!users[0]) return res.status(400).json({ error: 'No such user' });
+  }
 
   const { rows } = await db.query(
     'UPDATE tickets SET assigned_to = $1 WHERE id = $2 RETURNING *',
     [assigneeId, req.params.id]
   );
-  if (!rows[0]) return res.status(404).json({ error: 'Ticket not found' });
   res.json(rows[0]);
 });
 

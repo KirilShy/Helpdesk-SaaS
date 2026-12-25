@@ -4,7 +4,7 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 export default function Register() {
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'user' });
+  const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
@@ -63,29 +63,6 @@ export default function Register() {
               <label className="label">Password</label>
               <input type="password" className="input" placeholder="Min. 8 characters"
                 value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required minLength={8} />
-            </div>
-            <div>
-              <label className="label">Account type</label>
-              <div className="grid grid-cols-2 gap-3 mt-1">
-                {[
-                  { value: 'user',  label: 'User',  desc: 'Submit tickets' },
-                  { value: 'admin', label: 'Admin', desc: 'Manage tickets' },
-                ].map(({ value, label, desc }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setForm({ ...form, role: value })}
-                    className={`flex flex-col items-start p-3 rounded-xl border-2 text-left transition-all ${
-                      form.role === value
-                        ? 'border-indigo-500 bg-indigo-50'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  >
-                    <span className={`text-sm font-semibold ${form.role === value ? 'text-indigo-700' : 'text-gray-700'}`}>{label}</span>
-                    <span className="text-xs text-gray-400 mt-0.5">{desc}</span>
-                  </button>
-                ))}
-              </div>
             </div>
             <button type="submit" className="btn-primary w-full justify-center py-2.5 mt-2" disabled={loading}>
               {loading ? 'Creating account…' : 'Create account'}
